@@ -1,98 +1,147 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import {
+  useIAP
+} from 'expo-iap';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+const iapSku = 'com.senspark.spiro.meditation_pack';
+const subscriptionSku = 'sub_weekly';
+const ALL_PRODUCT_IDS = [iapSku, subscriptionSku];
 
-export default function HomeScreen() {
+function App() {
+  const {
+    connected,
+    products: fetchedProducts,
+    subscriptions: fetchedSubscriptions,
+    fetchProducts
+  } = useIAP();
+
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    console.log('[IAP Demo] useEffect - connected:', connected);
+    if (connected) {
+      console.log('[IAP Demo] Connection established. Fetching products and subscriptions...');
+      setIsLoading(false);
+      
+      fetchProducts({ skus: ALL_PRODUCT_IDS, type: 'all' })
+        .catch((e: any) => {
+          setError(e.message);
+          console.error('[IAP Demo] fetchProducts error:', e);
+        });
+    } else {
+      setIsLoading(true);
+      setError(null);
+    }
+  }, [connected, fetchProducts]);
+
+  
+  if (!connected || isLoading) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="large" color="#0000ff" />
+        <Text style={styles.title}>Connecting to Store...</Text>
+        {error && <Text style={styles.errorText}>Error: {error}</Text>}
+      </View>
+    );
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <ScrollView style={styles.container}>
+      <Text style={styles.title}>IAP Demo</Text>
+      <Text>Connected: {connected ? 'Yes' : 'No'}</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {error && <Text style={styles.errorText}>Error: {error}</Text>}
+
+      <View style={styles.section}>
+        <Text style={styles.subtitle}>Products (In-App)</Text>
+        {fetchedProducts.length === 0 ? (
+          <Text>No in-app products found for {iapSku}</Text>
+        ) : (
+          fetchedProducts.map((product) => (
+            <View key={product.id} style={styles.productCard}>
+              <Text style={styles.productTitle}>{product.title}</Text>
+              <Text style={styles.productDescription}>{product.description}</Text>
+              <Text style={styles.productPrice}>{product.displayPrice}</Text>
+              <Text>Product ID: {product.id}</Text>
+            </View>
+          ))
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.subtitle}>Subscriptions</Text>
+        {fetchedSubscriptions.length === 0 ? (
+          <Text>No subscriptions found for {subscriptionSku}</Text>
+        ) : (
+          fetchedSubscriptions.map((subscription) => (
+            <View key={subscription.id} style={styles.productCard}>
+              <Text style={styles.productTitle}>{subscription.title}</Text>
+              <Text style={styles.productDescription}>{subscription.description}</Text>
+              <Text style={styles.productPrice}>{subscription.displayPrice}</Text>
+              <Text>Product ID: {subscription.id}</Text>
+            </View>
+          ))
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    padding: 20,
+    backgroundColor: '#f5f5f5',
   },
-  stepContainer: {
-    gap: 8,
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  section: {
+    marginBottom: 20,
+  },
+  productCard: {
+    backgroundColor: 'white',
+    borderRadius: 8,
+    padding: 15,
+    marginBottom: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  productTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  productDescription: {
+    fontSize: 14,
+    color: '#666',
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  productPrice: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#007AFF',
+    marginBottom: 8,
+  },
+  errorText: {
+    color: 'red',
+    marginTop: 10,
+    textAlign: 'center',
   },
 });
+
+export default App;
